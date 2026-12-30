@@ -4,7 +4,7 @@
 
 当前版本：**v1.0.0**
 
-![SudokuMaster](assets/icon-512.png)
+<img width="1193" height="857" alt="image" src="https://github.com/user-attachments/assets/13a7e74a-752d-4df7-965d-805936f6d2c9" />
 
 ## 下载与安装
 
