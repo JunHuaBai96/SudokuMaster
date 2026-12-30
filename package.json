@@ -1,0 +1,71 @@
+{
+  "name": "sudokumaster",
+  "productName": "SudokuMaster",
+  "version": "1.0.0",
+  "description": "SudokuMaster 数独大师 —— 支持 4×4 到 16×16 多玩法、互动式背景音乐的现代数独游戏",
+  "main": "electron/main.js",
+  "author": "JunHuaBai",
+  "license": "MIT",
+  "private": true,
+  "homepage": "https://github.com/JunHuaBai96/SudokuMaster",
+  "scripts": {
+    "start": "electron .",
+    "icons": "python tools/generate_icons.py",
+    "dist:win": "electron-builder --win nsis --x64",
+    "dist:android": "bash tools/build-android.sh"
+  },
+  "devDependencies": {
+    "electron": "33.4.11",
+    "electron-builder": "25.1.8",
+    "rcedit": "^4.0.1"
+  },
+  "build": {
+    "appId": "com.junhuabai.sudokumaster",
+    "productName": "SudokuMaster",
+    "copyright": "Copyright © 2026 JunHuaBai",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "index.html",
+      "css/**/*",
+      "js/**/*",
+      "assets/**/*",
+      "build/icon.png",
+      "electron/**/*",
+      "LICENSE"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "artifactName": "SudokuMaster-Setup-${version}.${ext}",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": true,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "SudokuMaster 数独大师",
+      "uninstallDisplayName": "SudokuMaster 数独大师 ${version}",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerHeaderIcon": "build/icon.ico",
+      "language": "2052",
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "SudokuMaster-Setup-${version}.${ext}"
+    },
+    "electronDist": "node_modules/electron/dist",
+    "afterPack": "tools/after-pack.js"
+  }
+}

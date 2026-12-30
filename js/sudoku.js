@@ -1,362 +1,409 @@
-class SudokuGame {
-    constructor(type = 'standard') {
-        // 定义游戏类型常量
-        this.GAME_TYPES = {
-            STANDARD: 'standard',    // 标准数独 (9x9 | 九宫格)
-            MINI4: 'mini4',         // 迷你数独 (4x4 | 四宫格)
-            MINI6: 'mini6',         // 矩形数独 (6x6 | 2x3宫格)
-            LARGE12: 'large12',     // 矩形大数独 (12x12 | 3x4宫格)
-            LARGE16: 'large16',     // 大数独 (16x16 | 十六宫格)
-            IRREGULAR: 'irregular', // 不规则数独 (9x9 | 异形宫格)
-            DIAGONAL: 'diagonal'    // 对角线数独 (9x9 | 含主对角线)
-        };
+/*
+ * SudokuMaster - 数独核心逻辑（纯计算，不依赖 DOM）
+ *
+ * 玩法类型：
+ *   mini4    4×4  宫格 2×2
+ *   mini6    6×6  宫格 2×3（2 行 × 3 列）
+ *   standard 9×9  宫格 3×3
+ *   large12  12×12 宫格 3×4（3 行 × 4 列），符号 1-9、A-C
+ *   large16  16×16 宫格 4×4，符号 1-9、A-G
+ */
+(function (global) {
+    'use strict';
 
-        this.type = type;
-        this.grid = [];
-        this.solution = [];
-        this.size = this.getGridSize();
-        this.boxSize = this.getBoxSize();
-        this.seed = Date.now();
-        this.initializeGrid();
-        // 生成初始数独谜题
-        this.generatePuzzle('medium');
-    }
+    const SYMBOLS = '123456789ABCDEFG';
 
-    getGridSize() {
-        switch (this.type) {
-            case this.GAME_TYPES.MINI4: return 4;    // 迷你数独
-            case this.GAME_TYPES.MINI6: return 6;    // 矩形数独
-            case this.GAME_TYPES.LARGE12: return 12; // 矩形大数独
-            case this.GAME_TYPES.LARGE16: return 16; // 大数独
-            default: return 9; // 标准、不规则、对角线数独
-        }
-    }
+    const TYPES = {
+        mini4: { size: 4, box: [2, 2], label: '迷你数独 4×4' },
+        mini6: { size: 6, box: [2, 3], label: '迷你数独 6×6' },
+        standard: { size: 9, box: [3, 3], label: '标准数独 9×9' },
+        large12: { size: 12, box: [3, 4], label: '大数独 12×12' },
+        large16: { size: 16, box: [4, 4], label: '超大数独 16×16' }
+    };
 
-    getBoxSize() {
-        switch (this.type) {
-            case this.GAME_TYPES.MINI4: 
-                return 2; // 2x2 四宫格
-            case this.GAME_TYPES.MINI6: 
-                return [2, 3]; // 2x3 矩形宫格
-            case this.GAME_TYPES.LARGE12: 
-                return [3, 4]; // 3x4 矩形宫格
-            case this.GAME_TYPES.LARGE16: 
-                return 4; // 4x4 十六宫格
-            default: 
-                return 3; // 3x3 九宫格（标准、不规则、对角线）
-        }
-    }
+    // 不同难度下“挖空”的比例（相对总格数）。大棋盘适当降低，兼顾生成速度与可解性。
+    const DIFFICULTY = {
+        easy: { label: '简单', small: 0.38, large: 0.32, budgetMs: 1200 },
+        medium: { label: '中等', small: 0.48, large: 0.42, budgetMs: 1600 },
+        hard: { label: '困难', small: 0.58, large: 0.50, budgetMs: 2200 }
+    };
 
-    initializeGrid() {
-        this.grid = Array(this.size).fill().map(() => Array(this.size).fill(0));
-        this.solution = Array(this.size).fill().map(() => Array(this.size).fill(0));
-    }
+    class SudokuGame {
+        constructor(type = 'standard', difficulty = 'medium') {
+            this.GAME_TYPES = {
+                MINI4: 'mini4',
+                MINI6: 'mini6',
+                STANDARD: 'standard',
+                LARGE12: 'large12',
+                LARGE16: 'large16'
+            };
 
-    isValid(row, col, num) {
-        // 检查行
-        for (let x = 0; x < this.size; x++) {
-            if (this.grid[row][x] === num) return false;
+            this.difficulty = DIFFICULTY[difficulty] ? difficulty : 'medium';
+            this.setType(type);
+            this.grid = [];
+            this.puzzle = [];
+            this.solution = [];
+            this.generatePuzzle(this.difficulty);
         }
 
-        // 检查列
-        for (let x = 0; x < this.size; x++) {
-            if (this.grid[x][col] === num) return false;
+        static get TYPES() {
+            return TYPES;
         }
 
-        // 检查小方块
-        if (this.type !== 'irregular') {
-            let boxRowSize, boxColSize;
-            if (Array.isArray(this.boxSize)) {
-                [boxRowSize, boxColSize] = this.boxSize;
-            } else {
-                boxRowSize = boxColSize = this.boxSize;
-            }
+        static symbolFor(value) {
+            return value >= 1 && value <= SYMBOLS.length ? SYMBOLS[value - 1] : '';
+        }
 
-            const boxRow = Math.floor(row / boxRowSize) * boxRowSize;
-            const boxCol = Math.floor(col / boxColSize) * boxColSize;
-
-            for (let i = 0; i < boxRowSize; i++) {
-                for (let j = 0; j < boxColSize; j++) {
-                    if (this.grid[boxRow + i][boxCol + j] === num) return false;
+        /** 根据玩法类型更新尺寸与宫格配置，并重置棋盘 */
+        setType(type) {
+            const conf = TYPES[type] ? type : 'standard';
+            this.type = conf;
+            this.size = TYPES[conf].size;
+            this.boxRows = TYPES[conf].box[0];
+            this.boxCols = TYPES[conf].box[1];
+            // 兼容旧字段：宫格尺寸，统一为 [行, 列]
+            this.boxSize = [this.boxRows, this.boxCols];
+            this.boxCells = this.boxRows * this.boxCols;
+            this._boxIndex = new Int16Array(this.size * this.size);
+            for (let r = 0; r < this.size; r++) {
+                for (let c = 0; c < this.size; c++) {
+                    this._boxIndex[r * this.size + c] =
+                        Math.floor(r / this.boxRows) * this.boxCols + Math.floor(c / this.boxCols);
                 }
             }
+            this._rng = null;
+            this.grid = this._emptyGrid();
+            this.puzzle = this._emptyGrid();
+            this.solution = this._emptyGrid();
         }
 
-        // 检查对角线（仅对角线数独）
-        if (this.type === 'diagonal') {
-            if (row === col) {
-                for (let i = 0; i < this.size; i++) {
-                    if (this.grid[i][i] === num) return false;
+        _emptyGrid() {
+            return Array.from({ length: this.size }, () => new Array(this.size).fill(0));
+        }
+
+        /** 生成指定难度的新谜题，返回 { puzzle, solution } */
+        generatePuzzle(difficulty = 'medium') {
+            const conf = DIFFICULTY[difficulty] ? difficulty : 'medium';
+            this.difficulty = conf;
+            const cfg = DIFFICULTY[conf];
+
+            // 每次生成使用独立随机源，避免同一毫秒内生成出相同题目
+            const seed = ((Date.now() & 0xffffffff) ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
+            this._rng = SudokuGame.mulberry32(seed);
+            this.seed = seed;
+
+            const solution = this._generateSolution();
+            const puzzle = solution.map((row) => row.slice());
+
+            const total = this.size * this.size;
+            const factor = this.size <= 9 ? cfg.small : cfg.large;
+            const targetHoles = Math.floor(total * factor);
+            const deadline = Date.now() + cfg.budgetMs;
+
+            // 随机顺序挖空，每挖一格都用 MRV 求解器验证“唯一解”
+            const order = Array.from({ length: total }, (_, i) => i);
+            SudokuGame.shuffle(order, this._rng);
+
+            let holes = 0;
+            for (let i = 0; i < order.length && holes < targetHoles; i++) {
+                if ((i & 7) === 0 && Date.now() > deadline) break;
+                const p = order[i];
+                const r = (p / this.size) | 0;
+                const c = p % this.size;
+                const backup = puzzle[r][c];
+                puzzle[r][c] = 0;
+                // 节点预算保证单次验证耗时有上界；超出预算视为“无法证明唯一”，保留该线索
+                const solutions = this._countSolutions(puzzle, 2, 6000);
+                if (solutions === 1) {
+                    holes++;
+                } else {
+                    puzzle[r][c] = backup;
                 }
             }
-            if (row + col === this.size - 1) {
-                for (let i = 0; i < this.size; i++) {
-                    if (this.grid[i][this.size - 1 - i] === num) return false;
+
+            this.puzzle = puzzle;
+            this.solution = solution;
+            this.grid = puzzle.map((row) => row.slice());
+            return { puzzle: this.puzzle, solution: this.solution };
+        }
+
+        /** 随机化回溯 + 最小剩余候选（MRV）生成完整解 */
+        _generateSolution() {
+            const n = this.size;
+            const full = (1 << (n + 1)) - 2; // 位 1..n 分别代表数字 1..n
+            const grid = this._emptyGrid();
+            const rowMask = new Int32Array(n);
+            const colMask = new Int32Array(n);
+            const boxMask = new Int32Array(n);
+            const cells = new Int16Array(n * n);
+            let len = 0;
+
+            const rng = this._rng;
+            const rec = () => {
+                if (len === 0) return true;
+                // 选候选数最少的空格
+                let bestPos = -1;
+                let bestMask = 0;
+                let bestCount = n + 1;
+                for (let i = 0; i < len; i++) {
+                    const p = cells[i];
+                    const r = (p / n) | 0;
+                    const c = p % n;
+                    const bi = this._boxIndex[p];
+                    const avail = full & ~(rowMask[r] | colMask[c] | boxMask[bi]);
+                    const cnt = SudokuGame.popcount(avail);
+                    if (cnt === 0) return false;
+                    if (cnt < bestCount) {
+                        bestCount = cnt;
+                        bestPos = i;
+                        bestMask = avail;
+                        if (cnt === 1) break;
+                    }
+                }
+
+                // 把选中的格子换到末尾并从待填列表中移除
+                const pos = cells[bestPos];
+                cells[bestPos] = cells[len - 1];
+                cells[len - 1] = pos;
+                len--;
+
+                const r = (pos / n) | 0;
+                const c = pos % n;
+                const bi = this._boxIndex[pos];
+
+                // 随机顺序尝试候选数
+                const candidates = [];
+                let m = bestMask;
+                while (m) {
+                    const bit = m & -m;
+                    m ^= bit;
+                    candidates.push(bit);
+                }
+                for (let i = candidates.length - 1; i > 0; i--) {
+                    const j = Math.floor(rng() * (i + 1));
+                    const t = candidates[i];
+                    candidates[i] = candidates[j];
+                    candidates[j] = t;
+                }
+
+                for (let i = 0; i < candidates.length; i++) {
+                    const bit = candidates[i];
+                    const v = 31 - Math.clz32(bit);
+                    rowMask[r] |= bit;
+                    colMask[c] |= bit;
+                    boxMask[bi] |= bit;
+                    grid[r][c] = v;
+                    if (rec()) return true;
+                    rowMask[r] ^= bit;
+                    colMask[c] ^= bit;
+                    boxMask[bi] ^= bit;
+                    grid[r][c] = 0;
+                }
+
+                len++;
+                cells[len - 1] = pos;
+                return false;
+            };
+
+            for (let p = 0; p < n * n; p++) cells[len++] = p;
+            const ok = rec();
+            // 理论上随机化 DFS 总能填满；若异常则退回顺序构造，保证不返回空盘
+            return ok ? grid : this._fallbackSolution();
+        }
+
+        /** 兜底：用移位公式构造一个合法终盘（仅在随机回溯异常时使用） */
+        _fallbackSolution() {
+            const n = this.size;
+            const br = this.boxRows;
+            const bc = this.boxCols;
+            const grid = this._emptyGrid();
+            for (let r = 0; r < n; r++) {
+                for (let c = 0; c < n; c++) {
+                    grid[r][c] = (((r % br) * bc + Math.floor(r / br) + c) % n) + 1;
                 }
             }
+            return grid;
         }
 
-        return true;
-    }
+        /**
+         * 计算 grid 的解的数量，最多统计到 limit 个（MRV + 位运算）。
+         * nodeLimit 限制搜索节点数，超出时返回 -1（表示“无法在预算内判定”），避免大棋盘极端盘面卡死。
+         */
+        _countSolutions(grid, limit = 2, nodeLimit = Infinity) {
+            const n = this.size;
+            const full = (1 << (n + 1)) - 2; // 位 1..n 分别代表数字 1..n
+            const rowMask = new Int32Array(n);
+            const colMask = new Int32Array(n);
+            const boxMask = new Int32Array(n);
+            const cells = new Int16Array(n * n);
+            let len = 0;
 
-    solve(row = 0, col = 0) {
-        if (col === this.size) {
-            row++;
-            col = 0;
-        }
-        if (row === this.size) return true;
-
-        if (this.grid[row][col] !== 0) {
-            return this.solve(row, col + 1);
-        }
-
-        for (let num = 1; num <= this.size; num++) {
-            if (this.isValid(row, col, num)) {
-                this.grid[row][col] = num;
-                if (this.solve(row, col + 1)) {
-                    return true;
+            for (let r = 0; r < n; r++) {
+                for (let c = 0; c < n; c++) {
+                    const v = grid[r][c];
+                    if (v) {
+                        if (v < 1 || v > n) return 0;
+                        const bit = 1 << v;
+                        const bi = this._boxIndex[r * n + c];
+                        if ((rowMask[r] & bit) || (colMask[c] & bit) || (boxMask[bi] & bit)) return 0;
+                        rowMask[r] |= bit;
+                        colMask[c] |= bit;
+                        boxMask[bi] |= bit;
+                    } else {
+                        cells[len++] = r * n + c;
+                    }
                 }
-                this.grid[row][col] = 0;
-            }
-        }
-        return false;
-    }
-
-    generatePuzzle(difficulty = 'medium') {
-        this.initializeGrid();
-        this.seed = Date.now();
-        
-        // 使用时间戳作为随机种子
-        const random = () => {
-            this.seed = (this.seed * 9301 + 49297) % 233280;
-            return this.seed / 233280;
-        };
-
-        // 生成完整的解决方案
-        this.generateSolution(random);
-
-        // 保存完整解决方案的副本
-        this.solution = this.grid.map(row => [...row]);
-
-        // 根据难度和数独类型调整要移除的数字数量
-        let cellsToRemove;
-        const totalCells = this.size * this.size;
-        const difficultyFactors = {
-            'easy': this.size <= 9 ? 0.4 : 0.35,
-            'medium': this.size <= 9 ? 0.5 : 0.45,
-            'hard': this.size <= 9 ? 0.6 : 0.55
-        };
-        
-        cellsToRemove = Math.floor(totalCells * (difficultyFactors[difficulty] || 0.5));
-
-        // 创建位置数组并使用自定义随机函数打乱
-        const positions = [];
-        for (let i = 0; i < this.size; i++) {
-            for (let j = 0; j < this.size; j++) {
-                positions.push([i, j]);
-            }
-        }
-
-        for (let i = positions.length - 1; i > 0; i--) {
-            const j = Math.floor(random() * (i + 1));
-            [positions[i], positions[j]] = [positions[j], positions[i]];
-        }
-
-        // 移除数字时确保保持唯一解
-        let removed = 0;
-        let attempts = 0;
-        const maxAttempts = totalCells * 2;
-
-        for (const [row, col] of positions) {
-            if (removed >= cellsToRemove || attempts >= maxAttempts) break;
-            
-            const temp = this.grid[row][col];
-            this.grid[row][col] = 0;
-
-            // 检查是否仍然具有唯一解
-            if (!this.hasUniqueSolution()) {
-                this.grid[row][col] = temp;
-            } else {
-                removed++;
-            }
-            attempts++;
-        }
-    }
-
-    generateSolution(random) {
-        const fillGrid = (position = 0) => {
-            if (position === this.size * this.size) return true;
-
-            const row = Math.floor(position / this.size);
-            const col = position % this.size;
-
-            const numbers = Array.from({length: this.size}, (_, i) => i + 1);
-            for (let i = numbers.length - 1; i > 0; i--) {
-                const j = Math.floor(random() * (i + 1));
-                [numbers[i], numbers[j]] = [numbers[j], numbers[i]];
             }
 
-            for (const num of numbers) {
-                if (this.isValid(row, col, num)) {
-                    this.grid[row][col] = num;
-                    if (fillGrid(position + 1)) return true;
-                    this.grid[row][col] = 0;
+            let count = 0;
+            let nodes = 0;
+            let aborted = false;
+            const rec = (remaining) => {
+                if (count >= limit || aborted) return;
+                if (++nodes > nodeLimit) {
+                    aborted = true;
+                    return;
+                }
+                if (remaining === 0) {
+                    count++;
+                    return;
+                }
+                let bestPos = -1;
+                let bestMask = 0;
+                let bestCount = n + 1;
+                for (let i = 0; i < remaining; i++) {
+                    const p = cells[i];
+                    const r = (p / n) | 0;
+                    const c = p % n;
+                    const bi = this._boxIndex[p];
+                    const avail = full & ~(rowMask[r] | colMask[c] | boxMask[bi]);
+                    const cnt = SudokuGame.popcount(avail);
+                    if (cnt === 0) return;
+                    if (cnt < bestCount) {
+                        bestCount = cnt;
+                        bestPos = i;
+                        bestMask = avail;
+                        if (cnt === 1) break;
+                    }
+                }
+
+                const pos = cells[bestPos];
+                cells[bestPos] = cells[remaining - 1];
+                cells[remaining - 1] = pos;
+
+                const r = (pos / n) | 0;
+                const c = pos % n;
+                const bi = this._boxIndex[pos];
+                let m = bestMask;
+                while (m) {
+                    const bit = m & -m;
+                    m ^= bit;
+                    rowMask[r] |= bit;
+                    colMask[c] |= bit;
+                    boxMask[bi] |= bit;
+                    rec(remaining - 1);
+                    rowMask[r] ^= bit;
+                    colMask[c] ^= bit;
+                    boxMask[bi] ^= bit;
+                    if (count >= limit) break;
+                }
+            };
+
+            rec(len);
+            return aborted ? -1 : count;
+        }
+
+        /** 是否为合法棋盘（无重复，不要求填满） */
+        isValid(row, col, num) {
+            if (num < 1 || num > this.size) return false;
+            for (let i = 0; i < this.size; i++) {
+                if (i !== col && this.grid[row][i] === num) return false;
+                if (i !== row && this.grid[i][col] === num) return false;
+            }
+            const br = this.boxRows;
+            const bc = this.boxCols;
+            const boxRow = Math.floor(row / br) * br;
+            const boxCol = Math.floor(col / bc) * bc;
+            for (let i = 0; i < br; i++) {
+                for (let j = 0; j < bc; j++) {
+                    const rr = boxRow + i;
+                    const cc = boxCol + j;
+                    if ((rr !== row || cc !== col) && this.grid[rr][cc] === num) return false;
+                }
+            }
+            return true;
+        }
+
+        getHint(row, col) {
+            return this.solution[row][col] || 0;
+        }
+
+        isComplete(userGrid) {
+            for (let i = 0; i < this.size; i++) {
+                for (let j = 0; j < this.size; j++) {
+                    if (!userGrid[i][j]) return false;
+                }
+            }
+            return true;
+        }
+
+        checkSolution(userGrid) {
+            for (let i = 0; i < this.size; i++) {
+                for (let j = 0; j < this.size; j++) {
+                    if (userGrid[i][j] !== this.solution[i][j]) return false;
+                }
+            }
+            return true;
+        }
+
+        /** 判断在 (row,col) 填入 num 是否与当前盘面冲突（用于键盘可用性提示） */
+        hasConflict(userGrid, row, col, num) {
+            const n = this.size;
+            for (let i = 0; i < n; i++) {
+                if (i !== col && userGrid[row][i] === num) return true;
+                if (i !== row && userGrid[i][col] === num) return true;
+            }
+            const br = this.boxRows;
+            const bc = this.boxCols;
+            const r0 = Math.floor(row / br) * br;
+            const c0 = Math.floor(col / bc) * bc;
+            for (let r = r0; r < r0 + br; r++) {
+                for (let c = c0; c < c0 + bc; c++) {
+                    if ((r !== row || c !== col) && userGrid[r][c] === num) return true;
                 }
             }
             return false;
-        };
-
-        fillGrid();
-    }
-
-    hasUniqueSolution() {
-        const tempGrid = this.grid.map(row => [...row]);
-        let solutions = 0;
-        
-        const findSolutions = (row = 0, col = 0) => {
-            if (solutions > 1) return;
-            
-            if (col === this.size) {
-                row++;
-                col = 0;
-            }
-            
-            if (row === this.size) {
-                solutions++;
-                return;
-            }
-
-            if (this.grid[row][col] !== 0) {
-                findSolutions(row, col + 1);
-                return;
-            }
-
-            for (let num = 1; num <= this.size; num++) {
-                if (this.isValid(row, col, num)) {
-                    this.grid[row][col] = num;
-                    findSolutions(row, col + 1);
-                    this.grid[row][col] = 0;
-                }
-            }
-        };
-
-        findSolutions();
-        this.grid = tempGrid;
-        return solutions === 1;
-    }
-
-    checkSolution(userGrid) {
-        for (let i = 0; i < this.size; i++) {
-            for (let j = 0; j < this.size; j++) {
-                if (userGrid[i][j] !== this.solution[i][j]) {
-                    return false;
-                }
-            }
-        }
-        return true;
-    }
-
-    getHint(row, col) {
-        return this.solution[row][col];
-    }
-
-    isComplete(userGrid) {
-        for (let i = 0; i < this.size; i++) {
-            for (let j = 0; j < this.size; j++) {
-                if (userGrid[i][j] === 0) {
-                    return false;
-                }
-            }
-        }
-        return true;
-    }
-
-    validateMove(row, col, num, userGrid) {
-        // 保存当前状态
-        const currentValue = userGrid[row][col];
-        userGrid[row][col] = num;
-
-        // 检查行
-        const rowNums = new Set();
-        for (let j = 0; j < this.size; j++) {
-            if (userGrid[row][j] !== 0) {
-                if (rowNums.has(userGrid[row][j])) {
-                    userGrid[row][col] = currentValue;
-                    return false;
-                }
-                rowNums.add(userGrid[row][j]);
-            }
         }
 
-        // 检查列
-        const colNums = new Set();
-        for (let i = 0; i < this.size; i++) {
-            if (userGrid[i][col] !== 0) {
-                if (colNums.has(userGrid[i][col])) {
-                    userGrid[row][col] = currentValue;
-                    return false;
-                }
-                colNums.add(userGrid[i][col]);
-            }
+        static popcount(x) {
+            x = x - ((x >> 1) & 0x55555555);
+            x = (x & 0x33333333) + ((x >> 2) & 0x33333333);
+            return (((x + (x >> 4)) & 0x0f0f0f0f) * 0x01010101) >> 24;
         }
 
-        // 检查小方块
-        if (this.type !== 'irregular') {
-            let boxRowSize, boxColSize;
-            if (Array.isArray(this.boxSize)) {
-                [boxRowSize, boxColSize] = this.boxSize;
-            } else {
-                boxRowSize = boxColSize = this.boxSize;
+        static shuffle(arr, rng) {
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = Math.floor(rng() * (i + 1));
+                const t = arr[i];
+                arr[i] = arr[j];
+                arr[j] = t;
             }
-
-            const boxRow = Math.floor(row / boxRowSize) * boxRowSize;
-            const boxCol = Math.floor(col / boxColSize) * boxColSize;
-            const boxNums = new Set();
-
-            for (let i = 0; i < boxRowSize; i++) {
-                for (let j = 0; j < boxColSize; j++) {
-                    const value = userGrid[boxRow + i][boxCol + j];
-                    if (value !== 0) {
-                        if (boxNums.has(value)) {
-                            userGrid[row][col] = currentValue;
-                            return false;
-                        }
-                        boxNums.add(value);
-                    }
-                }
-            }
+            return arr;
         }
 
-        // 检查对角线（仅对角线数独）
-        if (this.type === 'diagonal') {
-            if (row === col) {
-                const diagNums = new Set();
-                for (let i = 0; i < this.size; i++) {
-                    if (userGrid[i][i] !== 0) {
-                        if (diagNums.has(userGrid[i][i])) {
-                            userGrid[row][col] = currentValue;
-                            return false;
-                        }
-                        diagNums.add(userGrid[i][i]);
-                    }
-                }
-            }
-            if (row + col === this.size - 1) {
-                const antiDiagNums = new Set();
-                for (let i = 0; i < this.size; i++) {
-                    if (userGrid[i][this.size - 1 - i] !== 0) {
-                        if (antiDiagNums.has(userGrid[i][this.size - 1 - i])) {
-                            userGrid[row][col] = currentValue;
-                            return false;
-                        }
-                        antiDiagNums.add(userGrid[i][this.size - 1 - i]);
-                    }
-                }
-            }
+        static mulberry32(seed) {
+            let a = seed >>> 0;
+            return function () {
+                a = (a + 0x6d2b79f5) | 0;
+                let t = Math.imul(a ^ (a >>> 15), 1 | a);
+                t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+                return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+            };
         }
-
-        // 恢复原值
-        userGrid[row][col] = currentValue;
-        return true;
     }
-} 
+
+    global.SudokuGame = SudokuGame;
+    if (typeof module !== 'undefined' && module.exports) {
+        module.exports = { SudokuGame, TYPES, DIFFICULTY, SYMBOLS };
+    }
+})(typeof window !== 'undefined' ? window : globalThis);

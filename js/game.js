@@ -1,17 +1,27 @@
-// 等待DOM加载完成
-document.addEventListener('DOMContentLoaded', () => {
-    // 创建全局游戏实例
-    window.game = new SudokuGame('large12'); // 设置初始游戏类型为12x12
-    // 生成数独谜题
-    window.game.generatePuzzle('medium');
-    // 创建UI实例，传入游戏实例
-    window.ui = new SudokuUI(window.game);
+/* SudokuMaster - 启动入口 */
+(function () {
+    'use strict';
 
-    // 监听游戏类型变化
-    document.getElementById('gameType').addEventListener('change', (e) => {
-        const type = e.target.value;
-        window.game = new SudokuGame(type);
-        window.game.generatePuzzle('medium');
-        window.ui = new SudokuUI(window.game);
-    });
-}); 
+    var APP_VERSION = '1.0.0';
+
+    function boot() {
+        var versionEl = document.getElementById('versionLabel');
+        if (versionEl) versionEl.textContent = 'v' + APP_VERSION;
+        window.SudokuMasterApp = { version: APP_VERSION };
+
+        // 首局先用标准 / 中等占位，UI 构造时会按用户上次的偏好重新生成
+        var game = new SudokuGame('standard', 'medium');
+        var audio = window.MusicEngine ? new window.MusicEngine() : null;
+        var ui = new SudokuUI(game, { audio: audio });
+
+        window.game = ui.game;
+        window.ui = ui;
+        window.audioEngine = audio;
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', boot);
+    } else {
+        boot();
+    }
+})();

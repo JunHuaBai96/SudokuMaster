@@ -1,233 +1,196 @@
-/* 主题变量 */
+/* ============================================================
+   SudokuMaster · 设计变量与基础样式
+   浅色「瓷白靛蓝」 / 深色「墨夜星蓝」两套主题，全部组件只消费变量
+   ============================================================ */
+
 :root {
-    /* 标准数独 (9x9) */
-    --standard-grid-size: 9;
-    --standard-box-size: 3;
-    --standard-font-size: 1.2em;
-    --standard-font-size-large: 1.4em;
-    --standard-font-size-small: 0.9em;
-    --standard-font-size-mobile: 0.8em;
+    color-scheme: light;
 
-    /* 迷你数独 (4x4) */
-    --mini4-grid-size: 4;
-    --mini4-box-size: 2;
-    --mini4-font-size: 1.4em;
-    --mini4-font-size-large: 1.6em;
-    --mini4-font-size-small: 1.1em;
-    --mini4-font-size-mobile: 1em;
+    /* 背景与表面 */
+    --bg: #f3f0e8;
+    --bg-tint-1: rgba(47, 85, 164, 0.12);
+    --bg-tint-2: rgba(217, 105, 74, 0.10);
+    --bg-tint-3: rgba(230, 168, 60, 0.10);
+    --surface: rgba(255, 255, 255, 0.74);
+    --surface-solid: #fffdf9;
+    --surface-2: #f5f1e8;
+    --surface-3: #ece6d9;
 
-    /* 迷你数独 (6x6) */
-    --mini6-grid-size: 6;
-    --mini6-box-size: 2;
-    --mini6-font-size: 1.3em;
-    --mini6-font-size-large: 1.5em;
-    --mini6-font-size-small: 1em;
-    --mini6-font-size-mobile: 0.9em;
+    /* 文字 */
+    --text: #1b2640;
+    --text-soft: #51607a;
+    --text-faint: #8b95a8;
+    --on-primary: #ffffff;
 
-    /* 大数独 (12x12) */
-    --large12-grid-size: 12;
-    --large12-box-size: 3;
-    --large12-font-size: 1em;
-    --large12-font-size-large: 1.2em;
-    --large12-font-size-small: 0.8em;
-    --large12-font-size-mobile: 0.7em;
+    /* 线条 */
+    --line: rgba(27, 38, 64, 0.11);
+    --line-strong: rgba(27, 38, 64, 0.22);
+    --grid-line: #c8cfdb;
+    --grid-strong: #24365e;
 
-    /* 超大数独 (16x16) */
-    --large16-grid-size: 16;
-    --large16-box-size: 4;
-    --large16-font-size: 0.9em;
-    --large16-font-size-large: 1.1em;
-    --large16-font-size-small: 0.7em;
-    --large16-font-size-mobile: 0.6em;
+    /* 品牌与语义色 */
+    --primary: #2f55a4;
+    --primary-strong: #23428a;
+    --primary-soft: rgba(47, 85, 164, 0.10);
+    --accent: #d4674a;
+    --accent-soft: rgba(212, 103, 74, 0.15);
+    --gold: #c98a1e;
+    --gold-soft: rgba(233, 178, 78, 0.27);
+    --ok: #1f8a69;
+    --ok-soft: rgba(31, 138, 105, 0.14);
+    --danger: #cf4646;
+    --danger-soft: rgba(207, 70, 70, 0.13);
+
+    /* 棋盘文字 */
+    --cell-given: #1b2a4e;
+    --cell-user: #2f55a4;
+    --cell-hint: #1a8767;
+    --cell-note: #7e899d;
+
+    /* 阴影与圆角 */
+    --shadow-sm: 0 1px 2px rgba(27, 38, 64, 0.06), 0 2px 8px rgba(27, 38, 64, 0.05);
+    --shadow-md: 0 8px 24px rgba(27, 38, 64, 0.10), 0 2px 6px rgba(27, 38, 64, 0.05);
+    --shadow-lg: 0 24px 60px rgba(27, 38, 64, 0.22);
+    --radius-sm: 10px;
+    --radius-md: 16px;
+    --radius-lg: 24px;
+
+    /* 字体 */
+    --font-ui: "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", system-ui, -apple-system, sans-serif;
+    --font-digit: Georgia, "Times New Roman", "Songti SC", "SimSun", serif;
+    --font-mono: "Cascadia Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
 }
 
-/* 通用边框样式 */
-.sudoku-grid {
-    --box-border-color: var(--grid-border-color);
-    --box-border-width: var(--border-thick);
-    border: var(--border-thicker) solid var(--grid-border-color);
-    background-color: white;
-    padding: var(--border-thin);
+html[data-theme="dark"] {
+    color-scheme: dark;
+
+    --bg: #0b1120;
+    --bg-tint-1: rgba(96, 135, 235, 0.18);
+    --bg-tint-2: rgba(240, 138, 102, 0.10);
+    --bg-tint-3: rgba(242, 193, 90, 0.07);
+    --surface: rgba(20, 29, 48, 0.76);
+    --surface-solid: #131c30;
+    --surface-2: #1a2540;
+    --surface-3: #22304f;
+
+    --text: #e9eef9;
+    --text-soft: #a9b5cb;
+    --text-faint: #71809b;
+    --on-primary: #0b1120;
+
+    --line: rgba(233, 238, 249, 0.10);
+    --line-strong: rgba(233, 238, 249, 0.22);
+    --grid-line: rgba(233, 238, 249, 0.14);
+    --grid-strong: #8ea8de;
+
+    --primary: #7fa3ff;
+    --primary-strong: #a9c2ff;
+    --primary-soft: rgba(127, 163, 255, 0.14);
+    --accent: #f08a66;
+    --accent-soft: rgba(240, 138, 102, 0.16);
+    --gold: #f2c15a;
+    --gold-soft: rgba(242, 193, 90, 0.20);
+    --ok: #4fc79b;
+    --ok-soft: rgba(79, 199, 155, 0.14);
+    --danger: #ff6b6b;
+    --danger-soft: rgba(255, 107, 107, 0.16);
+
+    --cell-given: #eef2fb;
+    --cell-user: #93b3ff;
+    --cell-hint: #5fd3a8;
+    --cell-note: #8f9cb4;
+
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3), 0 2px 8px rgba(0, 0, 0, 0.25);
+    --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.4), 0 2px 6px rgba(0, 0, 0, 0.3);
+    --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.6);
 }
 
-.cell {
-    border: var(--border-thin) solid var(--cell-border-color);
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
 }
 
-/* 标准数独主题 */
-.sudoku-grid.standard {
-    grid-template-columns: repeat(var(--standard-grid-size), 1fr);
-    grid-template-rows: repeat(var(--standard-grid-size), 1fr);
-    font-size: var(--standard-font-size);
+[hidden] {
+    display: none !important;
 }
 
-.sudoku-grid.standard .cell:nth-child(3n):not(:last-child) {
-    border-right: var(--box-border-width) solid var(--box-border-color);
+html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
 }
 
-.sudoku-grid.standard .cell:nth-child(n+19):nth-child(-n+27),
-.sudoku-grid.standard .cell:nth-child(n+46):nth-child(-n+54) {
-    border-bottom: var(--box-border-width) solid var(--box-border-color);
+body {
+    min-height: 100vh;
+    min-height: 100dvh;
+    font-family: var(--font-ui);
+    color: var(--text);
+    line-height: 1.6;
+    background-color: var(--bg);
+    background-image:
+        radial-gradient(1100px 620px at 8% -8%, var(--bg-tint-1), transparent 62%),
+        radial-gradient(900px 560px at 104% 4%, var(--bg-tint-2), transparent 58%),
+        radial-gradient(900px 700px at 50% 112%, var(--bg-tint-3), transparent 60%);
+    background-attachment: fixed;
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+    overflow-x: hidden;
+    transition: background-color 0.35s ease, color 0.35s ease;
 }
 
-/* 迷你数独主题 */
-.sudoku-grid.mini4 {
-    grid-template-columns: repeat(var(--mini4-grid-size), 1fr);
-    grid-template-rows: repeat(var(--mini4-grid-size), 1fr);
-    font-size: var(--mini4-font-size);
+button,
+select,
+input {
+    font: inherit;
+    color: inherit;
 }
 
-.sudoku-grid.mini4 .cell:nth-child(2n):not(:last-child) {
-    border-right: var(--box-border-width) solid var(--box-border-color);
-}
-
-.sudoku-grid.mini4 .cell:nth-child(n+5):nth-child(-n+8) {
-    border-bottom: var(--box-border-width) solid var(--box-border-color);
-}
-
-/* 矩形数独主题 */
-.sudoku-grid.mini6 {
-    grid-template-columns: repeat(var(--mini6-grid-size), 1fr);
-    grid-template-rows: repeat(var(--mini6-grid-size), 1fr);
-    font-size: var(--mini6-font-size);
-}
-
-.sudoku-grid.mini6 .cell:nth-child(3n):not(:last-child) {
-    border-right: var(--box-border-width) solid var(--box-border-color);
-}
-
-.sudoku-grid.mini6 .cell:nth-child(n+7):nth-child(-n+12),
-.sudoku-grid.mini6 .cell:nth-child(n+19):nth-child(-n+24) {
-    border-bottom: var(--box-border-width) solid var(--box-border-color);
-}
-
-/* 矩形大数独主题 */
-.sudoku-grid.large12 {
-    grid-template-columns: repeat(var(--large12-grid-size), 1fr);
-    grid-template-rows: repeat(var(--large12-grid-size), 1fr);
-    font-size: var(--large12-font-size);
-}
-
-.sudoku-grid.large12 .cell:nth-child(4n):not(:last-child) {
-    border-right: var(--box-border-width) solid var(--box-border-color);
-}
-
-.sudoku-grid.large12 .cell:nth-child(n+37):nth-child(-n+48),
-.sudoku-grid.large12 .cell:nth-child(n+85):nth-child(-n+96) {
-    border-bottom: var(--box-border-width) solid var(--box-border-color);
-}
-
-/* 大数独主题 */
-.sudoku-grid.large16 {
-    grid-template-columns: repeat(var(--large16-grid-size), 1fr);
-    grid-template-rows: repeat(var(--large16-grid-size), 1fr);
-    font-size: var(--large16-font-size);
-    --box-border-width: 1.5px;  /* 减小边框宽度 */
-}
-
-/* 每4列添加粗边框 */
-.sudoku-grid.large16 .cell:nth-child(4n):not(:last-child) {
-    border-right: var(--box-border-width) solid var(--box-border-color);
-}
-
-/* 每4行添加粗边框 */
-.sudoku-grid.large16 .cell:nth-child(n+49):nth-child(-n+64),
-.sudoku-grid.large16 .cell:nth-child(n+113):nth-child(-n+128),
-.sudoku-grid.large16 .cell:nth-child(n+177):nth-child(-n+192) {
-    border-bottom: var(--box-border-width) solid var(--box-border-color);
-}
-
-/* 调整单元格边框 */
-.sudoku-grid.large16 .cell {
-    border: 0.5px solid var(--cell-border-color);  /* 减小普通边框宽度 */
-}
-
-/* 调整字体大小 */
-.sudoku-grid.large16 {
-    --large16-font-size: 0.8em;  /* 稍微减小字体大小 */
-    --large16-font-size-large: 1em;
-    --large16-font-size-small: 0.7em;
-    --large16-font-size-mobile: 0.6em;
-}
-
-/* 调整数字键盘大小 */
-.sudoku-grid.large16 ~ .numpad {
-    font-size: 0.9em;
-    max-width: 500px;  /* 增加数字键盘宽度 */
-}
-
-/* 数字键盘主题适配 */
-.numpad {
-    display: grid;
-    grid-template-columns: repeat(5, 1fr);
-    gap: var(--border-thin);
-    margin: 20px auto;
-    max-width: 400px;
-    padding: 10px;
-}
-
-.numpad button {
-    padding: 15px;
-    font-size: 1.2em;
-    border: var(--border-thin) solid var(--cell-border-color);
-    border-radius: 5px;
-    background-color: white;
+button {
     cursor: pointer;
-    transition: all 0.3s;
+    background: none;
+    border: none;
 }
 
-.numpad button:hover:not(.unavailable) {
-    background-color: #e3f2fd;
-}
-
-.numpad button.unavailable {
-    opacity: 0.5;
-    background-color: #f5f5f5;
+button:disabled {
     cursor: not-allowed;
 }
 
-.numpad button:last-child {
-    grid-column: span 5;
-    background-color: #f8f9fa;
+:focus-visible {
+    outline: 2.5px solid var(--primary);
+    outline-offset: 2px;
+    border-radius: 8px;
 }
 
-/* 响应式设计 */
-@media (min-width: 768px) {
-    .sudoku-grid.standard {
-        font-size: var(--standard-font-size-large);
-    }
-    .sudoku-grid.mini4 {
-        font-size: var(--mini4-font-size-large);
-    }
-    .sudoku-grid.mini6 {
-        font-size: var(--mini6-font-size-large);
-    }
-    .sudoku-grid.large12 {
-        font-size: var(--large12-font-size-large);
-    }
-    .sudoku-grid.large16 {
-        font-size: var(--large16-font-size-large);
-    }
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
 }
 
-@media (max-width: 767px) {
-    .sudoku-grid.standard {
-        font-size: var(--standard-font-size-mobile);
+kbd {
+    font-family: var(--font-mono);
+    font-size: 0.68em;
+    padding: 1px 4px;
+    border-radius: 4px;
+    border: 1px solid var(--line-strong);
+    color: var(--text-faint);
+    background: var(--surface-2);
+    line-height: 1.2;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.001ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.001ms !important;
+        scroll-behavior: auto !important;
     }
-    .sudoku-grid.mini4 {
-        font-size: var(--mini4-font-size-mobile);
-    }
-    .sudoku-grid.mini6 {
-        font-size: var(--mini6-font-size-mobile);
-    }
-    .sudoku-grid.large12 {
-        font-size: var(--large12-font-size-mobile);
-    }
-    .sudoku-grid.large16 {
-        font-size: var(--large16-font-size-mobile);
-    }
-    
-    .sudoku-grid.large16 .cell {
-        border: 0.5px solid var(--cell-border-color);
-    }
-} 
+}

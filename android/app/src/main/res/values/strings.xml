@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">数独大师</string>
+    <string name="app_name_full">SudokuMaster 数独大师</string>
+    <string name="back_exit_hint">再按一次返回键退出</string>
+</resources>

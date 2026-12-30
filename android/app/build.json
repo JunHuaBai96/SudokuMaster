@@ -1,0 +1,9 @@
+{
+  "applicationId": "com.junhuabai.sudokumaster",
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "minSdk": 26,
+  "targetSdk": 35,
+  "compileSdk": 35,
+  "buildTools": "35.0.0"
+}

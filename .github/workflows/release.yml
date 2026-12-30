@@ -1,0 +1,155 @@
+name: Build and Release
+
+# 手动触发：仓库 Actions 页面选择 “Build and Release” → Run workflow。
+# 也可用 API：POST /repos/{owner}/{repo}/actions/workflows/release.yml/dispatches  {"ref":"main"}
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-v1.0.0
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    name: Windows installer
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Pillow
+        run: python -m pip install --upgrade pillow
+
+      - name: Generate icons
+        run: python tools/generate_icons.py
+
+      - name: Install npm dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Build Windows installer (NSIS x64)
+        run: npm run dist:win
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+
+      - name: Build web zip
+        run: python tools/make-web-zip.py
+
+      - name: Collect artifacts
+        shell: bash
+        run: |
+          mkdir -p release-assets
+          cp dist/SudokuMaster-Setup-1.0.0.exe release-assets/
+          cp dist/SudokuMaster-Setup-1.0.0.exe.blockmap release-assets/
+          cp dist/latest.yml release-assets/
+          cp dist/SudokuMaster-1.0.0-web.zip release-assets/
+          ls -l release-assets
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-assets
+          path: release-assets/*
+          if-no-files-found: error
+
+  android:
+    name: Android APK (targetSdk 35)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Pillow
+        run: python -m pip install --upgrade pillow
+
+      - name: Generate icons
+        run: python tools/generate_icons.py
+
+      - name: Ensure Android SDK components
+        run: |
+          SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          echo "SDK=$SDK"
+          if [ ! -f "$SDK/platforms/android-35/android.jar" ] || [ ! -x "$SDK/build-tools/35.0.0/aapt2" ]; then
+            SDKMGR="$(ls "$SDK"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | head -1)"
+            yes | "$SDKMGR" --sdk_root="$SDK" --licenses >/dev/null 2>&1 || true
+            yes | "$SDKMGR" --sdk_root="$SDK" "platforms;android-35" "build-tools;35.0.0" >/dev/null
+          fi
+          ls "$SDK/platforms" "$SDK/build-tools"
+
+      - name: Write signing key
+        env:
+          KEYSTORE_B64: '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'
+        run: |
+          mkdir -p android/keystore
+          printf '%s' "$KEYSTORE_B64" | base64 -d > android/keystore/sudokumaster-release.jks
+          cat > android/keystore/keystore.properties <<'EOF'
+          storeFile=sudokumaster-release.jks
+          storePassword=SudokuMaster-2026-Release
+          keyAlias=sudokumaster
+          keyPassword=SudokuMaster-2026-Release
+          EOF
+
+      - name: Build Android APK
+        run: bash tools/build-android.sh
+
+      - name: Collect artifacts
+        run: |
+          mkdir -p release-assets
+          cp dist/SudokuMaster-1.0.0-android.apk release-assets/
+          ls -l release-assets
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-assets
+          path: release-assets/*
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub Release
+    needs: [windows, android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: assets
+          merge-multiple: true
+
+      - name: Prepare checksums and install guide
+        working-directory: assets
+        run: |
+          cp ../INSTALL.md ./INSTALL.md
+          sha256sum SudokuMaster-Setup-1.0.0.exe SudokuMaster-1.0.0-android.apk SudokuMaster-1.0.0-web.zip latest.yml > SHA256SUMS.txt
+          ls -l
+
+      - name: Create or update v1.0.0 release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view v1.0.0 >/dev/null 2>&1; then
+            gh release delete v1.0.0 --yes --cleanup-tag
+            sleep 3
+          fi
+          gh release create v1.0.0 assets/* \
+            --target "$GITHUB_SHA" \
+            --title "SudokuMaster v1.0.0 · 数独大师（Windows / Android 15 / Web）" \
+            --notes-file .github/RELEASE_NOTES_v1.0.0.md \
+            --latest
+          gh release view v1.0.0 --json url,assets --jq '.url, (.assets[] | "\(.name)  \(.size)")'

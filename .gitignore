@@ -1,0 +1,17 @@
+# 依赖与构建产物
+node_modules/
+dist/
+dist_prev/
+dist_old/
+
+# Android 构建中间产物与本地签名密钥（密钥不入库）
+android/build/
+android/app/src/main/assets/
+android/keystore/
+
+# 系统与编辑器杂项
+*.log
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
