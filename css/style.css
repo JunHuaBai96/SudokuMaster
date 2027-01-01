@@ -254,6 +254,35 @@ html[data-theme="dark"] .icon-btn .ico-moon {
     display: none;
 }
 
+.records-btn {
+    height: 40px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 0 13px;
+    border-radius: 999px;
+    font-family: var(--font-ui);
+    font-size: 0.85rem;
+    font-weight: 700;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    color: var(--text-soft);
+    box-shadow: var(--shadow-sm);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+    transition: transform 0.15s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.records-btn:hover {
+    color: var(--primary);
+    border-color: color-mix(in srgb, var(--primary) 40%, transparent);
+}
+
+.records-btn:active {
+    transform: scale(0.95);
+}
+
 /* ---------- 工具栏 ---------- */
 .toolbar {
     display: flex;
@@ -752,34 +781,6 @@ html[data-theme="dark"] .icon-btn .ico-moon {
     color: var(--text-faint);
 }
 
-.numpad-legend {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 0.72rem;
-    color: var(--text-faint);
-    flex-wrap: wrap;
-    justify-content: flex-end;
-}
-
-.dot {
-    display: inline-block;
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    margin-left: 4px;
-}
-
-.dot-used {
-    background: var(--text-faint);
-    opacity: 0.5;
-}
-
-.dot-conflict {
-    background: transparent;
-    box-shadow: inset 0 0 0 1.5px var(--text-faint);
-}
-
 .numpad {
     --num-cols: 3;
     display: grid;
@@ -816,47 +817,6 @@ html[data-theme="dark"] .icon-btn .ico-moon {
 .num-key.pressed {
     transform: translateY(3px);
     box-shadow: 0 0 0 var(--line-strong), var(--shadow-sm);
-}
-
-.num-key .key-badge {
-    position: absolute;
-    top: 5px;
-    right: 7px;
-    font-family: var(--font-ui);
-    font-size: 0.62rem;
-    font-weight: 700;
-    line-height: 1;
-    color: var(--text-faint);
-    letter-spacing: 0;
-    pointer-events: none;
-}
-
-.num-key.is-used {
-    opacity: 0.36;
-    box-shadow: none;
-    transform: translateY(2px);
-    background: var(--surface-2);
-}
-
-.num-key.is-used .key-badge {
-    color: var(--ok);
-}
-
-.num-key.is-conflict {
-    color: var(--text-faint);
-    background: var(--surface-2);
-    border-color: transparent;
-    box-shadow: none;
-    opacity: 0.78;
-}
-
-.num-key.is-conflict .key-badge {
-    color: var(--text-faint);
-}
-
-.num-key.is-conflict:hover {
-    color: var(--text-soft);
-    border-color: transparent;
 }
 
 .num-key.is-current {
@@ -1251,6 +1211,170 @@ html[data-theme="dark"] .icon-btn .ico-moon {
     flex: 1 1 auto;
     min-width: 108px;
     padding: 11px 16px;
+}
+
+/* ---------- 游戏记录弹窗 ---------- */
+.records-card {
+    width: min(680px, 100%);
+    text-align: left;
+    padding: 24px 22px 20px;
+}
+
+.records-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.records-head h2 {
+    margin-bottom: 3px;
+}
+
+.records-head p {
+    margin: 0;
+    font-size: 0.82rem;
+    color: var(--text-faint);
+}
+
+.records-head .icon-btn {
+    flex: 0 0 auto;
+    width: 34px;
+    height: 34px;
+    font-size: 0.9rem;
+}
+
+.records-actions {
+    display: flex;
+    justify-content: flex-end;
+    margin: 12px 0 10px;
+}
+
+.records-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-height: min(62dvh, 560px);
+    overflow-y: auto;
+    padding-right: 2px;
+}
+
+.record-item {
+    padding: 12px 14px;
+    border-radius: 14px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+}
+
+.record-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.record-status {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    background: var(--primary-soft);
+    color: var(--primary);
+}
+
+.record-status.won {
+    background: var(--gold-soft);
+    color: var(--gold);
+}
+
+.record-status.lost {
+    background: var(--danger-soft);
+    color: var(--danger);
+}
+
+.record-status.ended {
+    background: var(--surface);
+    color: var(--text-faint);
+}
+
+.record-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 14px;
+}
+
+.record-field {
+    min-width: 0;
+}
+
+.record-field.wide {
+    grid-column: 1 / -1;
+}
+
+.record-label {
+    display: block;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--text-faint);
+    margin-bottom: 2px;
+}
+
+.record-value {
+    display: block;
+    font-size: 0.86rem;
+    line-height: 1.5;
+    color: var(--text);
+    word-break: break-word;
+}
+
+.record-value.mono {
+    font-family: var(--font-digit);
+    font-size: 1rem;
+    font-weight: 700;
+}
+
+.record-events {
+    grid-column: 1 / -1;
+    margin-top: 4px;
+    font-size: 0.84rem;
+    line-height: 1.55;
+    color: var(--text-soft);
+}
+
+.record-events summary {
+    cursor: pointer;
+    font-size: 0.74rem;
+    color: var(--primary);
+    font-weight: 700;
+    margin-top: 4px;
+    list-style: none;
+}
+
+.record-events summary::-webkit-details-marker {
+    display: none;
+}
+
+.record-event-list {
+    margin: 6px 0 0;
+    padding-left: 18px;
+    max-height: 180px;
+    overflow-y: auto;
+    font-size: 0.76rem;
+    color: var(--text-faint);
+    line-height: 1.6;
+}
+
+.record-empty {
+    padding: 28px 12px;
+    text-align: center;
+    font-size: 0.88rem;
+    color: var(--text-faint);
+    border: 1px dashed var(--line-strong);
+    border-radius: 14px;
 }
 
 /* ---------- 彩带画布 ---------- */

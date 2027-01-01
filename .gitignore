@@ -15,3 +15,4 @@ android/keystore/
 Thumbs.db
 .idea/
 .vscode/
+dist-rebuild/

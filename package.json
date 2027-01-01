@@ -1,7 +1,7 @@
 {
   "name": "sudokumaster",
   "productName": "SudokuMaster",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "SudokuMaster 数独大师 —— 支持 4×4 到 16×16 多玩法、互动式背景音乐的现代数独游戏",
   "main": "electron/main.js",
   "author": "JunHuaBai",

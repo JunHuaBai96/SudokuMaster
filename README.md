@@ -2,19 +2,19 @@
 
 一款零依赖、开箱即用的现代数独游戏：支持 **4×4 / 6×6 / 9×9 / 12×12 / 16×16** 五种棋盘、三档难度和**互动式背景音乐**，提供 **Windows 安装包**、**Android 安装包**与**网页版**三种形态。
 
-当前版本：**v1.0.0**
+当前版本：**v1.1.0**
 
 <img width="1193" height="857" alt="image" src="https://github.com/user-attachments/assets/13a7e74a-752d-4df7-965d-805936f6d2c9" />
 
 ## 下载与安装
 
-前往本仓库的 [Releases](../../releases) 页面下载 v1.0.0：
+前往本仓库的 [Releases](../../releases) 页面下载 v1.1.0：
 
 | 平台 | 文件 | 说明 |
 | --- | --- | --- |
-| Windows 10/11 (x64) | `SudokuMaster-Setup-1.0.0.exe` | 安装向导，可选安装位置，自动创建桌面与开始菜单快捷方式 |
-| Android 8.0+（已针对 Android 15 适配） | `SudokuMaster-1.0.0-android.apk` | 单文件直装，`minSdk 26` / `targetSdk 35` |
-| 任意现代浏览器 | `SudokuMaster-1.0.0-web.zip` | 解压后双击 `index.html` 即可离线运行，也可直接部署静态站点 |
+| Windows 10/11 (x64) | `SudokuMaster-Setup-1.1.0.exe` | 安装向导，可选安装位置，自动创建桌面与开始菜单快捷方式 |
+| Android 8.0+（已针对 Android 15 适配） | `SudokuMaster-1.1.0-android.apk` | 单文件直装，`minSdk 26` / `targetSdk 35` |
+| 任意现代浏览器 | `SudokuMaster-1.1.0.html` / `SudokuMaster-1.1.0-web.zip` | 单文件 HTML 双击即玩；zip 解压后双击 `index.html` 也可离线运行或部署静态站点 |
 
 更详细的安装步骤、常见问题（SmartScreen 提示、未知来源应用授权等）见 [INSTALL.md](INSTALL.md)。
 
@@ -25,7 +25,8 @@
 - 每行、每列、每个宫格内数字（16×16 为数字 1-9 与字母 A-G）不能重复；
 - 每局有 **3 次容错机会**（心形生命），用完即本局失败，可「重来本局」继续同一道题；
 - 每局有 **3 次提示**，提示只填充选中的空格并计为已用提示；
-- 支持**笔记模式**（候选数标记）、**撤销**、**擦除**、**重来本局**、**最佳用时**记录（按「玩法 + 难度」分别保存）。
+- 支持**笔记模式**（候选数标记）、**撤销**、**擦除**、**重来本局**、**最佳用时**记录（按「玩法 + 难度」分别保存）；
+- 右上角「记录」打开**游戏记录**：逐局记录日期、游戏内容（玩法 / 难度 / 题目编号）、游戏事件（开始、填数、填错、笔记、擦除、撤销、提示、完成行列宫、通关 / 失败等）与游戏用时，本机保存，可一键清空。
 
 ### 键盘快捷键
 
@@ -40,7 +41,13 @@
 | `Esc` | 关闭弹窗 / 取消选中 |
 | `Enter` | 确认弹窗主按钮 |
 
-手机端直接点选格子、再点右侧数字键盘即可；右侧键盘会实时标出「已用完」和「暂不可填」的数字。
+手机端直接点选格子、再点右侧数字键盘即可；数字键盘不再实时标记「已用完」或「暂不可填」，仅高亮当前选中格的数字。
+
+## v1.1.0 更新内容
+
+- 取消选中格子后数字键盘对「已用完」「暂不可填」数字/字母的实时标记与图例、剩余数量角标，保留当前数字高亮；
+- 新增游戏记录：按局记录日期、游戏内容、游戏事件与游戏用时，右上角「记录」可查看完整事件时间线并清空；
+- Windows / Android 15 / Web 共用同一套核心代码，三端行为一致，版本号统一升级至 1.1.0（Android versionCode 2，可直接覆盖升级）。
 
 ## v1.0.0 更新内容
 
@@ -59,7 +66,7 @@
 - 全新视觉：瓷白靛蓝浅色主题 + 墨夜星蓝深色主题，一键切换并记忆偏好；
 - 棋盘大小随视口自适应（容器查询），桌面端棋盘 + 数字键盘 + 工具区同屏展示，手机端 320px 窄屏也不横向溢出；
 - 落子/提示/错误/完成行列宫均有动效反馈：弹跳、抖动、行列闪光、Toast 提示、通关彩带；
-- 数字键盘带剩余数量角标与状态区分（已用完 ✓ / 暂不可填 / 当前高亮）；
+- 数字键盘带当前高亮（v1.1.0 起移除「已用完 / 暂不可填」实时标记）；
 - 玩法说明可折叠，弹窗支持确认/结果两种形态，支持 `prefers-reduced-motion` 减少动效。
 
 ### 3. 互动式背景音乐（可开关）
@@ -96,7 +103,7 @@ build/                Windows 打包图标（icon.ico / icon.png）
 
 ```bash
 npm install
-npm run dist:win      # 输出 dist/SudokuMaster-Setup-1.0.0.exe
+npm run dist:win      # 输出 dist/SudokuMaster-Setup-1.1.0.exe
 ```
 
 ### Android 安装包
@@ -104,14 +111,14 @@ npm run dist:win      # 输出 dist/SudokuMaster-Setup-1.0.0.exe
 需要 JDK 17+ 与 Android SDK（`platforms/android-35`、`build-tools/35.0.0`），在 `android/keystore/keystore.properties` 配置签名密钥后：
 
 ```bash
-bash tools/build-android.sh   # 输出 dist/SudokuMaster-1.0.0-android.apk
+bash tools/build-android.sh   # 输出 dist/SudokuMaster-1.1.0-android.apk
 ```
 
 脚本会同步网页资源到 `android/app/src/main/assets/`，依次执行 aapt2 编译链接 → javac → d8 → zipalign → apksigner。
 
 ### 自动发布（GitHub Actions）
 
-`.github/workflows/release.yml` 可在仓库 Actions 页面手动触发（Run workflow）：在官方 Windows / Ubuntu runner 上分别构建 Windows 安装包、Android APK 与网页版，随后创建（或重建）`v1.0.0` Release 并上传全部资产。Android 任务内嵌了与本地一致的项目自签名密钥，保证 CI 产物与本地构建签名一致；若你准备长期公开发布，建议换成自己的私密密钥并通过仓库 Secrets 注入。
+`.github/workflows/release.yml` 可在仓库 Actions 页面手动触发（Run workflow）：在官方 Windows / Ubuntu runner 上分别构建 Windows 安装包、单文件网页 HTML、Android APK 与网页版压缩包，随后创建（或重建）`v1.1.0` Release 并上传全部资产。Android 任务内嵌了与本地一致的项目自签名密钥，保证 CI 产物与本地构建签名一致；若你准备长期公开发布，建议换成自己的私密密钥并通过仓库 Secrets 注入。
 
 ### 重新生成图标（可选）
 

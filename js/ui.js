@@ -8,9 +8,19 @@
         prefs: 'sudoku.prefs.v1',
         best: 'sudoku.best.v1',
         sound: 'sudoku.sound.v1',
-        theme: 'sudoku.theme.v1'
+        theme: 'sudoku.theme.v1',
+        records: 'sudoku.records.v1'
     };
 
+    const MAX_RECORDS = 100;
+    const MAX_EVENTS = 200;
+    const RECORD_STATUS = {
+        playing: '进行中',
+        won: '通关',
+        lost: '失败',
+        restarted: '重来',
+        abandoned: '已切换'
+    };
     const MAX_MISTAKES = 3;
     const MAX_HINTS = 3;
     const NOTE_COLS = { 4: 2, 6: 3, 9: 3, 12: 4, 16: 4 };
@@ -78,6 +88,11 @@
             this.wrongTimer = null;
             this.activeGameToken = 0;
 
+            const savedRecords = readStore(STORAGE.records, []);
+            this.records = Array.isArray(savedRecords) ? savedRecords : [];
+            this.currentRecord = null;
+            this.recordsOpen = false;
+
             this.cacheDom();
             this.initTheme();
             this.initSound(options.audio);
@@ -128,7 +143,13 @@
                 soundPanel: $('soundPanel'),
                 soundToggle: $('soundToggle'),
                 volume: $('volume'),
-                themeToggle: $('themeToggle')
+                themeToggle: $('themeToggle'),
+                recordsBtn: $('recordsBtn'),
+                recordsModal: $('recordsModal'),
+                recordsClose: $('recordsClose'),
+                recordsClear: $('recordsClear'),
+                recordsList: $('recordsList'),
+                recordsSummary: $('recordsSummary')
             };
         }
 
@@ -275,10 +296,17 @@
                 if (this.modalOpen && this.modalDismissible) this.handleModalAction('cancel');
             });
 
+            el.recordsBtn.addEventListener('click', () => this.openRecords());
+            el.recordsClose.addEventListener('click', () => this.closeRecords());
+            el.recordsModal.querySelector('[data-records-close]').addEventListener('click', () => this.closeRecords());
+            el.recordsClear.addEventListener('click', () => this.requestClearRecords());
+
             document.addEventListener('keydown', (e) => this.onKeyDown(e));
             document.addEventListener('visibilitychange', () => {
                 if (this.audio) this.audio.setActive(!document.hidden);
+                if (document.hidden) this.syncRecordTime();
             });
+            global.addEventListener('beforeunload', () => this.syncRecordTime());
         }
 
         persistSound() {
@@ -358,12 +386,14 @@
             this.updateNumpad();
             if (this.audio) this.audio.setGameState(0, this.maxMistakes);
             this.startTimer();
+            this.startRecord('开始游戏');
 
             if (!opts.silent && this.audio) this.audio.onNewGame();
         }
 
         startNewGame() {
             this.closeModal(true);
+            this.finishRecord('切换新局', 'abandoned');
             const game = new SudokuGame(this.prefs.type, this.prefs.difficulty);
             this.applyNewGame(game);
         }
@@ -404,6 +434,7 @@
 
         restartPuzzle() {
             this.activeGameToken++;
+            this.finishRecord('重来本局', 'restarted');
             this.closeModal(true);
             this.hideBanner();
             this.el.boardWrap.classList.remove('is-ended');
@@ -430,6 +461,7 @@
                 this.audio.onReset();
             }
             this.startTimer();
+            this.startRecord('重来本局后开始');
             this.toast('已重来本局，题目不变', 'info');
         }
 
@@ -498,10 +530,7 @@
                 const label = document.createElement('span');
                 label.className = 'key-label';
                 label.textContent = this.symbol(num);
-                const badge = document.createElement('span');
-                badge.className = 'key-badge';
                 btn.appendChild(label);
-                btn.appendChild(badge);
                 this.numBtns[num] = btn;
                 frag.appendChild(btn);
             }
@@ -601,30 +630,17 @@
         }
 
         updateNumpad() {
-            const n = this.size;
-            const counts = new Array(n + 1).fill(0);
-            for (let r = 0; r < n; r++) {
-                for (let c = 0; c < n; c++) {
-                    const v = this.values[r][c];
-                    if (v > 0) counts[v]++;
-                }
-            }
+            // 不再实时标记「已用完」或「暂不可填」：键盘只保留当前选中格数字的高亮
             const sel = this.selected;
             const selEditable = !!(sel && this.status === 'playing' && !this.isGiven(sel.row, sel.col));
             const selVal = sel ? this.values[sel.row][sel.col] : 0;
 
-            for (let num = 1; num <= n; num++) {
+            for (let num = 1; num <= this.size; num++) {
                 const btn = this.numBtns[num];
                 if (!btn) continue;
-                const used = counts[num] >= n;
-                btn.classList.toggle('is-used', used);
-                const conflict = selEditable && !used && this.game.hasConflict(this.values, sel.row, sel.col, num);
-                btn.classList.toggle('is-conflict', conflict);
-                btn.classList.toggle('is-current', selEditable && !this.notesMode && selVal === num);
-                const badge = btn.lastElementChild;
-                const text = used ? '✓' : (selEditable ? String(Math.max(0, n - counts[num])) : '');
-                if (badge.textContent !== text) badge.textContent = text;
-                btn.setAttribute('aria-disabled', used ? 'true' : 'false');
+                const current = selEditable && !this.notesMode && selVal === num;
+                btn.classList.toggle('is-current', current);
+                btn.setAttribute('aria-pressed', String(current));
             }
             this.el.numpad.classList.toggle('is-idle', !selEditable);
         }
@@ -708,6 +724,10 @@
                 if (s !== this.elapsedSec) {
                     this.elapsedSec = s;
                     this.el.time.textContent = formatTime(s);
+                    if (this.currentRecord) {
+                        this.currentRecord.elapsedSec = s;
+                        this.saveRecords();
+                    }
                 }
             }, 200);
         }
@@ -769,6 +789,7 @@
                 this.audio.onUndo();
                 this.audio.setGameState(this.progress(), this.maxMistakes - this.mistakes);
             }
+            this.logEvent('撤销上一步');
             this.flashTool(this.el.undo);
         }
 
@@ -816,6 +837,7 @@
             const sol = this.game.solution[row][col];
             if (sol !== num) {
                 this.mistakes++;
+                this.logEvent(`填错 ${this.symbol(num)}（第 ${row + 1} 行第 ${col + 1} 列），剩余 ${this.maxMistakes - this.mistakes} 次机会`);
                 this.updateHUD(true);
                 cellEl.classList.remove('wrong');
                 void cellEl.offsetWidth;
@@ -854,6 +876,7 @@
                 this.audio.onPlace(num);
                 this.audio.setGameState(this.progress(), this.maxMistakes - this.mistakes);
             }
+            this.logEvent(`填入 ${this.symbol(num)}（第 ${row + 1} 行第 ${col + 1} 列）`);
             this.afterBoardChange({ row, col });
         }
 
@@ -870,6 +893,7 @@
             else set.delete(num);
             this.renderCell(row, col);
             if (this.audio) this.audio.onNote(on);
+            this.logEvent(`${on ? '标记' : '取消'}笔记 ${this.symbol(num)}（第 ${row + 1} 行第 ${col + 1} 列）`);
         }
 
         prunePeerNotes(row, col, num) {
@@ -924,6 +948,7 @@
                 this.audio.onErase();
                 this.audio.setGameState(this.progress(), this.maxMistakes - this.mistakes);
             }
+            this.logEvent(`擦除第 ${row + 1} 行第 ${col + 1} 列`);
             this.afterBoardChange();
         }
 
@@ -966,6 +991,7 @@
                 this.audio.onHint();
                 this.audio.setGameState(this.progress(), this.maxMistakes - this.mistakes);
             }
+            this.logEvent(`使用提示 ${this.symbol(ans)}（第 ${row + 1} 行第 ${col + 1} 列），剩余 ${this.hintsLeft} 次`);
             this.afterBoardChange({ row, col });
         }
 
@@ -977,6 +1003,7 @@
             this.updateSelectionInfo();
             this.flashTool(this.el.notes);
             if (this.audio) this.audio.onNote(this.notesMode);
+            this.logEvent(this.notesMode ? '开启笔记模式' : '关闭笔记模式');
             this.toast(this.notesMode ? '笔记模式：在空格里记录候选数' : '笔记模式已关闭');
         }
 
@@ -1033,6 +1060,11 @@
                     }
                 }
                 if (completed) {
+                    const done = [];
+                    if (rowFull) done.push('一行');
+                    if (colFull) done.push('一列');
+                    if (boxFull) done.push('一宫');
+                    this.logEvent(`完成${done.join('、')}`);
                     if (this.audio) this.audio.onLineComplete();
                     flash.forEach((key) => {
                         const [r, c] = key.split(',').map(Number);
@@ -1057,6 +1089,7 @@
             if (this.status !== 'playing') return;
             this.status = 'won';
             this.finishTimer();
+            this.finishRecord('通关', 'won');
             const time = this.elapsedSec;
             const key = this.bestKey();
             const prev = this.bestTimes[key];
@@ -1084,6 +1117,7 @@
             if (this.status !== 'playing') return;
             this.status = 'lost';
             this.finishTimer();
+            this.finishRecord('机会用完，本局失败', 'lost');
             const token = this.activeGameToken;
             this.lockBoard();
             this.updateSelectionInfo();
@@ -1211,6 +1245,13 @@
 
         onKeyDown(e) {
             const key = e.key;
+            if (this.recordsOpen) {
+                if (key === 'Escape') {
+                    e.preventDefault();
+                    this.closeRecords();
+                }
+                return;
+            }
             if (this.modalOpen) {
                 if (key === 'Escape') {
                     e.preventDefault();
@@ -1314,6 +1355,181 @@
             this.select(r, c);
             const el = this.cellEls[r][c].el;
             if (el.scrollIntoView) el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        }
+
+        /* ================= 游戏记录 ================= */
+
+        formatDate(ts) {
+            const d = new Date(ts);
+            const p = (n) => String(n).padStart(2, '0');
+            return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+        }
+
+        recordContent() {
+            const typeLabel = SudokuGame.TYPES[this.type] ? SudokuGame.TYPES[this.type].label : this.type;
+            const diffLabel = DIFF_LABELS[this.difficulty] || this.difficulty;
+            const seed = String((this.game.seed >>> 0).toString(16).toUpperCase()).padStart(8, '0');
+            return `${typeLabel} · ${diffLabel} · 题目 #${seed}`;
+        }
+
+        saveRecords() {
+            this.records = this.records.slice(0, MAX_RECORDS);
+            writeStore(STORAGE.records, this.records);
+        }
+
+        startRecord(initialEvent) {
+            const now = Date.now();
+            this.currentRecord = {
+                id: `${now}-${Math.random().toString(36).slice(2, 7)}`,
+                startedAt: now,
+                date: this.formatDate(now),
+                content: this.recordContent(),
+                events: [initialEvent || '开始游戏'],
+                elapsedSec: 0,
+                status: 'playing'
+            };
+            this.records.unshift(this.currentRecord);
+            this.saveRecords();
+        }
+
+        syncRecordTime() {
+            if (!this.currentRecord || this.currentRecord.status !== 'playing') return;
+            this.currentRecord.elapsedSec = Math.max(this.elapsedSec, Math.floor((Date.now() - this.startTs) / 1000));
+            this.saveRecords();
+        }
+
+        logEvent(text) {
+            if (!this.currentRecord || this.currentRecord.status !== 'playing') return;
+            this.syncRecordTime();
+            const event = `${formatTime(this.currentRecord.elapsedSec)} ${text}`;
+            this.currentRecord.events.push(event);
+            if (this.currentRecord.events.length > MAX_EVENTS) {
+                this.currentRecord.events.splice(1, this.currentRecord.events.length - MAX_EVENTS);
+            }
+            this.saveRecords();
+        }
+
+        finishRecord(eventText, status) {
+            if (!this.currentRecord) return;
+            this.syncRecordTime();
+            if (eventText) {
+                this.currentRecord.events.push(`${formatTime(this.currentRecord.elapsedSec)} ${eventText}`);
+            }
+            this.currentRecord.status = status;
+            this.currentRecord.endedAt = Date.now();
+            this.saveRecords();
+            this.currentRecord = null;
+        }
+
+        openRecords() {
+            this.renderRecords();
+            this.recordsOpen = true;
+            this.el.recordsModal.hidden = false;
+            this.el.recordsClose.focus({ preventScroll: true });
+        }
+
+        closeRecords() {
+            this.recordsOpen = false;
+            this.el.recordsModal.hidden = true;
+        }
+
+        requestClearRecords() {
+            this.showConfirm({
+                title: '清空游戏记录？',
+                text: '将删除本机保存的全部游戏记录，且不可恢复；当前对局会重新生成一条记录。',
+                okLabel: '清空记录',
+                onOk: () => {
+                    this.records = [];
+                    this.currentRecord = null;
+                    this.saveRecords();
+                    if (this.status === 'playing') this.startRecord('开始游戏（记录已清空）');
+                    this.renderRecords();
+                    this.toast('游戏记录已清空');
+                }
+            });
+        }
+
+        renderRecords() {
+            const list = this.el.recordsList;
+            list.textContent = '';
+            this.el.recordsSummary.textContent = this.records.length
+                ? `共 ${this.records.length} 条 · 按时间倒序保存在本机`
+                : '按时间倒序保存在本机';
+
+            if (!this.records.length) {
+                const empty = document.createElement('div');
+                empty.className = 'record-empty';
+                empty.textContent = '还没有游戏记录，开始一局后会自动记录日期、内容、事件与用时。';
+                list.appendChild(empty);
+                return;
+            }
+
+            const frag = document.createDocumentFragment();
+            for (const rec of this.records) {
+                const item = document.createElement('article');
+                item.className = 'record-item';
+
+                const top = document.createElement('div');
+                top.className = 'record-top';
+                const status = document.createElement('span');
+                const st = rec.status || 'playing';
+                status.className = 'record-status' + (st === 'won' ? ' won' : st === 'lost' ? ' lost' : st === 'playing' ? '' : ' ended');
+                status.textContent = RECORD_STATUS[st] || st;
+                const dateStr = document.createElement('span');
+                dateStr.className = 'record-label';
+                dateStr.textContent = rec.date || '';
+                top.appendChild(status);
+                top.appendChild(dateStr);
+                item.appendChild(top);
+
+                const grid = document.createElement('div');
+                grid.className = 'record-grid';
+
+                const addField = (label, value, cls = '') => {
+                    const field = document.createElement('div');
+                    field.className = 'record-field' + (cls ? ' ' + cls : '');
+                    const l = document.createElement('span');
+                    l.className = 'record-label';
+                    l.textContent = label;
+                    const v = document.createElement('span');
+                    v.className = 'record-value' + (cls.includes('mono') ? ' mono' : '');
+                    v.textContent = value;
+                    field.appendChild(l);
+                    field.appendChild(v);
+                    grid.appendChild(field);
+                };
+
+                const events = Array.isArray(rec.events) ? rec.events : [];
+                const summary = events.length
+                    ? (events.length <= 3 ? events.join(' · ') : `${events[0]} · … · ${events.slice(-2).join(' · ')}`)
+                    : '无事件';
+
+                addField('日期', rec.date || '');
+                addField('游戏用时', formatTime(rec.elapsedSec || 0), 'mono');
+                addField('游戏内容', rec.content || '', 'wide');
+                addField('游戏事件', summary, 'wide');
+
+                if (events.length > 3) {
+                    const details = document.createElement('details');
+                    details.className = 'record-events';
+                    const sum = document.createElement('summary');
+                    sum.textContent = `展开全部事件（${events.length} 条）`;
+                    const ol = document.createElement('ol');
+                    ol.className = 'record-event-list';
+                    for (const ev of events) {
+                        const li = document.createElement('li');
+                        li.textContent = ev;
+                        ol.appendChild(li);
+                    }
+                    details.appendChild(sum);
+                    details.appendChild(ol);
+                    grid.appendChild(details);
+                }
+
+                item.appendChild(grid);
+                frag.appendChild(item);
+            }
+            list.appendChild(frag);
         }
 
         /* ================= 反馈小工具 ================= */
